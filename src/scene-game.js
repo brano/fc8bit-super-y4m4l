@@ -446,9 +446,12 @@ FC8.GameScene = class extends Phaser.Scene {
       this.addScore(1500, player.x, player.y - 20);
       FC8.audio.play('power');
     } else {
-      this.addLife();
-      this.floatText(player.x, player.y - 26, '1 UP', 0x7ef08a);
-      FC8.audio.play('life');
+      if (this.addLife(player.x, player.y - 26)) {
+        this.floatText(player.x, player.y - 26, '1 UP', 0x7ef08a);
+        FC8.audio.play('life');
+      } else {
+        FC8.audio.play('power');
+      }
     }
     this.registry.set('power', player.powerState);
     this.updateHud();
@@ -561,13 +564,28 @@ FC8.GameScene = class extends Phaser.Scene {
   addBall() {
     var b = (this.registry.get('balls') || 0) + 1;
     this.registry.set('balls', b);
-    if (b % 100 === 0) { this.addLife(); FC8.audio.play('life'); }
+    if (b % 100 === 0) {
+      var p = this.player;
+      var x = p ? p.x : FC8.W / 2, y = p ? p.y - 26 : 40;
+      if (this.addLife(x, y)) FC8.audio.play('life');
+    }
     this.updateHud();
   }
 
-  addLife() {
+  /** A life, unless the difficulty bans extras. Both 1-UP sources - the
+      magic spray and the 100-ball milestone - come through here, so one
+      guard covers them. On HARD they pay points instead of nothing, which
+      keeps the spray worth picking up rather than turning it into a dud.
+      Returns whether a life was actually granted, so callers can give the
+      right feedback instead of promising a 1-UP that did not happen. */
+  addLife(x, y) {
+    if (!FC8.difficulty.extraLives()) {
+      this.addScore(2000, x, y);
+      return false;
+    }
     this.registry.set('lives', (this.registry.get('lives') || 0) + 1);
     this.updateHud();
+    return true;
   }
 
   floatText(x, y, text, color) {

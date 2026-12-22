@@ -5,8 +5,9 @@
    rules, so nothing downstream has to branch on the mode:
 
      lives   how many the run starts with
+     extra   whether 1-UPs are granted at all during a run
      time    multiplier on the leg's clock
-     enemy   multiplier on Mbappe's walk and sprint speeds
+     enemy   multiplier on the rivals' walk and sprint speeds
      invuln  how long the player is untouchable after taking a hit, in ms
 
    The level geometry is identical in all three. Nothing becomes unreachable
@@ -19,11 +20,16 @@ FC8.difficulty = (function () {
 
   var MODES = [
     { id: 'easy',   name: 'EASY',   blurb: 'FIVE LIVES - SLOWER RIVALS',
-      colour: 0x7ef08a, lives: 5, time: 1.25, enemy: 0.85, invuln: 2200 },
+      colour: 0x7ef08a, lives: 5, extraLives: true,
+      time: 1.25, enemy: 0.85, invuln: 2200 },
     { id: 'medium', name: 'MEDIUM', blurb: 'THE GAME AS DRAWN',
-      colour: 0xedbb00, lives: 3, time: 1.00, enemy: 1.00, invuln: 1600 },
-    { id: 'hard',   name: 'HARD',   blurb: 'TWO LIVES - LESS TIME',
-      colour: 0xd4246a, lives: 2, time: 0.80, enemy: 1.20, invuln: 1100 }
+      colour: 0xedbb00, lives: 3, extraLives: true,
+      time: 1.00, enemy: 1.00, invuln: 1600 },
+    /* Three to start and not one more: no 1-UP from the spray, none from
+       the 100-ball milestone. What you are given is the whole run. */
+    { id: 'hard',   name: 'HARD',   blurb: 'THREE LIVES - NO EXTRAS',
+      colour: 0xd4246a, lives: 3, extraLives: false,
+      time: 0.80, enemy: 1.20, invuln: 1100 }
   ];
 
   var STORE = 'fc8-difficulty';
@@ -56,10 +62,11 @@ FC8.difficulty = (function () {
   function time(base) { return Math.round(base * current().time); }
   function enemy(base) { return Math.round(base * current().enemy); }
   function invuln() { return current().invuln; }
+  function extraLives() { return current().extraLives !== false; }
 
   return {
     list: function () { return MODES.slice(); },
     byId: byId, current: current, select: select,
-    lives: lives, time: time, enemy: enemy, invuln: invuln
+    lives: lives, extraLives: extraLives, time: time, enemy: enemy, invuln: invuln
   };
 })();

@@ -276,15 +276,23 @@ in `art.js` uses, so the shared letters keep their meaning everywhere else.
 ## Difficulty
 
 Chosen on the same screen as the team, remembered in `localStorage`. Each
-mode moves four dials that already existed rather than adding new rules:
+mode moves five dials that already existed rather than adding new rules:
 
 | | EASY | MEDIUM | HARD |
 | --- | --- | --- | --- |
-| Lives | 5 | 3 | 2 |
+| Starting lives | 5 | 3 | 3 |
+| Extra lives during a run | yes | yes | **none** |
 | LEG 1 clock | 400s | 320s | 256s |
 | Mushroom speed | 27 | 32 | 38 |
 | MB4PPE walk / sprint | 39 / 117 | 46 / 138 | 55 / 166 |
 | Mercy after a hit | 2200ms | 1600ms | 1100ms |
+
+HARD gives three lives at the start and not one more: no 1-UP from the magic
+spray, none from the 100-ball milestone. Both sources come through a single
+`addLife()`, so one guard covers them. On HARD they pay 2000 points instead
+of nothing, which keeps the spray worth picking up rather than turning it
+into a dud, and `addLife()` reports whether a life was granted so the caller
+does not announce a 1-UP that did not happen.
 
 The level geometry is identical in all three, so nothing becomes unreachable
 on HARD - the widest pit is 4 tiles against a 6.2 tile walking jump, and that
