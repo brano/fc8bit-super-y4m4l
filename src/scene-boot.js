@@ -34,13 +34,29 @@ FC8.COACH_POSES = {
 /** Copy one 32x32 cell out of a loaded sheet into its own canvas texture,
     optionally swapping the kit colours on the way. The loaded sheets are
     never modified, so every call starts from the pristine artwork - which is
-    what lets the kit be changed again later without reloading anything. */
+    what lets the kit be changed again later without reloading anything.
+
+    An existing texture is redrawn in place rather than removed and rebuilt.
+    textures.remove() destroys the Frame objects, and an Animation created
+    earlier holds direct references to them: re-dressing the player mid-run
+    left y4s-run pointing at dead frames, and Phaser threw on frame.realWidth
+    the moment the run animation played - which is to say, the instant the
+    player first pressed a direction key. */
 FC8.cropCell = function (scene, key, img, index, kit) {
   var cols = Math.floor(img.width / 32);
   var sx = (index % cols) * 32, sy = Math.floor(index / cols) * 32;
-  if (scene.textures.exists(key)) scene.textures.remove(key);
-  var tex = scene.textures.createCanvas(key, 32, 32);
+
+  var tex = scene.textures.exists(key) ? scene.textures.get(key) : null;
+  var reusable = tex && typeof tex.getContext === 'function' &&
+                 tex.source && tex.source[0] &&
+                 tex.source[0].width === 32 && tex.source[0].height === 32;
+  if (!reusable) {
+    if (tex) scene.textures.remove(key);
+    tex = scene.textures.createCanvas(key, 32, 32);
+  }
+
   var ctx = tex.getContext();
+  ctx.clearRect(0, 0, 32, 32);
   ctx.drawImage(img, sx, sy, 32, 32, 0, 0, 32, 32);
   if (kit) FC8.teams.paint(ctx, kit, 32, 32);
   tex.refresh();
@@ -76,7 +92,25 @@ FC8.applyTeamKit = function (scene, team) {
     art.bake(scene, 'y4g-' + key, bg);
     art.bake(scene, 'y4b-' + key, art.recolor(bg, { 'k': 'g', 'K': 'y' }));
   });
+  FC8.rebuildRunAnims(scene);
   return true;
+};
+
+/** Re-create the three run animations against whatever frames exist now.
+    Only needed for the procedural path, where art.bake still removes the
+    texture, but it is cheap and makes applyTeamKit safe either way. */
+FC8.rebuildRunAnims = function (scene) {
+  var runFrames = FC8.usingSheet ? FC8.SHEET_RUN.map(function (_, n) { return n; }) : null;
+  ['y4s', 'y4g', 'y4b'].forEach(function (p) {
+    var frames = runFrames
+      ? runFrames.map(function (n) { return { key: p + '-run' + n }; })
+      : [{ key: p + '-run0' }, { key: p + '-run1' }, { key: p + '-run2' }, { key: p + '-run1' }];
+    if (scene.anims.exists(p + '-run')) scene.anims.remove(p + '-run');
+    scene.anims.create({
+      key: p + '-run', frames: frames,
+      frameRate: runFrames ? 14 : 12, repeat: -1
+    });
+  });
 };
 
 FC8.BootScene = class extends Phaser.Scene {
