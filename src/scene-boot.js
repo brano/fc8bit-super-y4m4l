@@ -52,7 +52,7 @@ FC8.cropCell = function (scene, key, img, index, kit) {
 FC8.applyTeamKit = function (scene, team) {
   var art = FC8.art;
   if (FC8.usingSheet) {
-    var kit = FC8.teams.kitMap(team);
+    var kit = FC8.teams.look(team);
     FC8.SHEETS.forEach(function (sh) {
       if (!scene.textures.exists(sh.key)) return;
       var img = scene.textures.get(sh.key).getSourceImage();
@@ -299,7 +299,7 @@ FC8.BootScene = class extends Phaser.Scene {
   installPlayerSheets() {
     if (!this.sheetsOk) return null;
     var poses = FC8.SHEET_POSES;
-    var kit = FC8.teams.kitMap(FC8.teams.current());
+    var kit = FC8.teams.look(FC8.teams.current());
     try {
       FC8.SHEETS.forEach(function (s) {
         if (!this.textures.exists(s.key)) throw new Error('missing ' + s.key);
@@ -347,7 +347,7 @@ FC8.BootScene = class extends Phaser.Scene {
     var img = this.textures.get('sheet-y4s').getSourceImage();
     if (!img || !img.width) return false;
     FC8.teams.list().forEach(function (t) {
-      this.cropFrame('team-' + t.id, img, FC8.SHEET_POSES.idle, FC8.teams.kitMap(t));
+      this.cropFrame('team-' + t.id, img, FC8.SHEET_POSES.idle, FC8.teams.look(t));
     }, this);
     return true;
   }

@@ -242,6 +242,19 @@ A team is **kit colours and a name, nothing else** - no crests, no badges,
 no club marks. The artwork is the same original character in all six, so the
 whole feature is a palette swap rather than six sets of sheets.
 
+Each team also gets its own **hair and skin palette**, so the six read as
+different players rather than one player in six shirts. These are generic
+appearance variants on the project's own character - not likenesses of the
+real people the nicknames nod to.
+
+Skin is swapped across the whole sprite, because a face and its own forearms
+must not disagree. Hair cannot be: measured against the sheet, **no hair
+colour is head-exclusive** - the most head-concentrated is only 59% head,
+because the same browns shade the arms and legs. So hair is bounded to the
+head band (`y <= 13`) and the limbs keep the source shading. Verified per
+team: the head has no source hair colours left, all four survive on the
+limbs, and none of the new hair colours leaks below the neck.
+
 The swap targets exactly four entries of the baked palette. Those four were
 measured against `assets/y4m4l10.png` first: every pixel of each sits in the
 bottom half of a 32px cell (`y 16-31`), which is shirt, shorts and socks. The
