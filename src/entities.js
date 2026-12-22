@@ -56,8 +56,8 @@ window.FC8 = window.FC8 || {};
 
     hurt() {
       if (this.invuln > 0 || this.dead) return false;
-      if (this.powerState === 'boot') { this.setPower('super'); this.invuln = 1600; FC8.audio.play('hurt'); return false; }
-      if (this.powerState === 'super') { this.setPower('small'); this.invuln = 1600; FC8.audio.play('hurt'); return false; }
+      if (this.powerState === 'boot') { this.setPower('super'); this.invuln = FC8.difficulty.invuln(); FC8.audio.play('hurt'); return false; }
+      if (this.powerState === 'super') { this.setPower('small'); this.invuln = FC8.difficulty.invuln(); FC8.audio.play('hurt'); return false; }
       this.die();
       return true;
     }
@@ -163,7 +163,7 @@ window.FC8 = window.FC8 || {};
       // procedural sprite and the wider reference one
       this.body.setSize(16, 16, false);
       this.body.setOffset((this.width - 16) / 2, this.height - 16);
-      this.body.setVelocityX(-32);
+      this.body.setVelocityX(-FC8.difficulty.enemy(32));
       this.anims.play('mush-walk', true);
     }
 
@@ -190,7 +190,7 @@ window.FC8 = window.FC8 || {};
       if (this.squashed || !this.body) return;
       if (this.body.blocked.left) this.dir = 1;
       else if (this.body.blocked.right) this.dir = -1;
-      this.body.setVelocityX(32 * this.dir);
+      this.body.setVelocityX(FC8.difficulty.enemy(32) * this.dir);
       this.setFlipX(this.dir > 0);
       if (this.y > this.scene.deathY) this.destroy();
     }
@@ -260,12 +260,12 @@ window.FC8 = window.FC8 || {};
       if (this.body.blocked.left) this.dir = 1;
       else if (this.body.blocked.right) this.dir = -1;
 
-      var speed = 46;
+      var speed = FC8.difficulty.enemy(46);
       if (p && !p.dead) {
         var dx = p.x - this.x, dy = Math.abs(p.y - this.y);
         if (Math.abs(dx) < 130 && dy < 28) {
           this.dir = dx > 0 ? 1 : -1;
-          speed = 138;                          // the sprint
+          speed = FC8.difficulty.enemy(138);    // the sprint
           if (this.body.blocked.down && this.dashCd <= 0 && Math.abs(dx) < 46) {
             this.body.velocity.y = -250;        // leap at the player
             this.dashCd = 1400;

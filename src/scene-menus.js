@@ -156,28 +156,46 @@ FC8.TitleScene = class extends Phaser.Scene {
     }
 
     FC8.label(this, 8, 206, 'MOVE:ARROWS/WASD  JUMP:SPACE  SPRINT:SHIFT', { scale: 1, color: 0xc3ccd6 });
-    FC8.label(this, 8, 216, 'SHOOT:X  PAUSE:P  MUTE:M', { scale: 1, color: 0xc3ccd6 });
+    FC8.label(this, 8, 216, 'SHOOT:X  PAUSE:P  MUTE:M  CONTROLS:H', { scale: 1, color: 0xc3ccd6 });
     FC8.label(this, W - 8, 206, 'TOP ' + String(hi).padStart(6, '0'), { scale: 1, color: 0xedbb00, origin: 'right' });
     FC8.label(this, W / 2, 228, 'A PARODY - NO CLUBS WERE HARMED', { scale: 1, color: 0x8e99a6, origin: 'center' });
 
     /* ---- input */
     var go = () => {
+      // the panel sits over the title; a press that closes it must not
+      // also kick off, and scene-level pointerdown fires whatever is hit
+      if (FC8.help.isOpen(this)) return;
       FC8.audio.unlock();
       FC8.audio.play('start');
       this.registry.set('score', 0);
-      this.registry.set('lives', 3);
+      this.registry.set('lives', FC8.difficulty.lives());
       this.registry.set('balls', 0);
       this.registry.set('level', 0);
       this.cameras.main.fade(420, 0, 0, 0);
-      this.time.delayedCall(440, () => this.scene.start('game', { level: 0 }));
+      this.time.delayedCall(440, () => this.scene.start('select'));
     };
     this.input.keyboard.once('keydown-ENTER', go);
     this.input.keyboard.once('keydown-SPACE', go);
     this.input.once('pointerdown', go);
     this.events.once('shutdown', FC8.touch.onceConfirm(go));
+    this.goNow = go;
+    this.input.keyboard.on('keydown-H', () => FC8.help.toggle(this));
     this.input.keyboard.on('keydown-M', function () { FC8.audio.toggleMute(); });
+    this.padWas = { jump: false, start: false, select: false };
 
     this.time.delayedCall(260, function () { FC8.audio.playMusic('y4song'); });
+  }
+
+  /* A pad has no events to subscribe to here, so the title polls. */
+  update() {
+    var g = FC8.pad.state(this), was = this.padWas;
+    if (!was) return;
+    if (g.select && !was.select) FC8.help.toggle(this);
+    if ((g.jump && !was.jump) || (g.start && !was.start)) {
+      if (FC8.help.isOpen(this)) FC8.help.close(this);
+      else if (this.goNow) this.goNow();
+    }
+    was.jump = g.jump; was.start = g.start; was.select = g.select;
   }
 };
 
@@ -248,7 +266,7 @@ FC8.VictoryScene = class extends Phaser.Scene {
     var total = score + bonus;
     var ui = [
       FC8.label(this, W / 2, 8, 'CHAMPIONS OF EUROPE', { scale: 2, color: 0xedbb00, origin: 'center' }),
-      FC8.label(this, W / 2, 30, 'Y4M4L10 LIFTS THE BIG EARS', { scale: 1, color: 0xffffff, origin: 'center' }),
+      FC8.label(this, W / 2, 30, FC8.teams.current().hero + ' LIFTS THE BIG EARS', { scale: 1, color: 0xffffff, origin: 'center' }),
       FC8.label(this, W / 2, 42, 'THE SPECIAL ONE HAS LEFT THE STADIUM', { scale: 1, color: 0xd4246a, origin: 'center' }),
       FC8.label(this, W / 2, 58, 'SCORE ' + String(score).padStart(6, '0') + '   BALLS ' + balls + '   BONUS ' + bonus, { scale: 1, color: 0xc3ccd6, origin: 'center' }),
       FC8.label(this, W / 2, 72, 'FINAL ' + String(total).padStart(6, '0'), { scale: 2, color: 0xffffff, origin: 'center' })

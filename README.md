@@ -158,6 +158,30 @@ Four things that will bite otherwise:
 | Pause | `P` or `Esc` |
 | Mute | `M` |
 
+### Gamepad
+
+| Action | Button |
+| --- | --- |
+| Move | D-pad or left stick |
+| Jump | A (or d-pad up) |
+| Shoot | X or B |
+| Sprint | L1, R1 or Y |
+| Pause | START |
+| Mute | SELECT |
+| Controls panel | SELECT, on the title |
+
+Phaser's named buttons (`pad.A`, `pad.L1`) only resolve for a controller the
+browser reports under the Standard Gamepad mapping. Plenty of pads are not
+mapped, and there the named getters read `undefined` rather than throwing, so
+every button falls back to its index in `pad.buttons`. Both paths are tested
+against synthetic pads. The left stick has a 0.45 deadzone, because a stick
+never rests at exactly zero and a worn one can sit well off centre.
+
+A pad is invisible to the browser until it has sent an event, so the controls
+panel reports whether one has been seen yet rather than claiming support.
+
+Press `H` on the title for the full controls panel.
+
 ### Touch
 
 On a touch device a control deck appears **below** the canvas: `◀` `▶`, KICK,
@@ -199,6 +223,61 @@ single line there, since the full one is 112px - a third of the screen.
 The deck is shown when the browser reports a coarse pointer, not from the user
 agent: Phaser's own `touch && !os.desktop` test misses an iPad, which reports
 a Macintosh UA and so matched `desktop` and got no controls at all.
+
+## Teams
+
+Six kits, picked on a screen between the title and the first leg and
+remembered in `localStorage`:
+
+| Club | Player |
+| --- | --- |
+| FC Barcelona | Y4M4L10 |
+| Real Madrid | MB4PPE |
+| Paris SG | DEM8ELE |
+| Man City | H44L4ND |
+| Bayern | K4NE |
+| Inter Miami | MESS1 |
+
+A team is **kit colours and a name, nothing else** - no crests, no badges,
+no club marks. The artwork is the same original character in all six, so the
+whole feature is a palette swap rather than six sets of sheets.
+
+The swap targets exactly four entries of the baked palette. Those four were
+measured against `assets/y4m4l10.png` first: every pixel of each sits in the
+bottom half of a 32px cell (`y 16-31`), which is shirt, shorts and socks. The
+outline (`#09061d`), the skin tones and the boots all span the full cell
+height and are deliberately excluded, so a recolour cannot bleed into a face.
+Checked per team after the swap: every non-Barcelona kit has **zero** source
+kit pixels left, while the skin and outline colours survive intact.
+
+The sheets themselves are never modified - `FC8.cropCell` recolours each cell
+as it is cut out - so the kit can be changed again at any time from the
+pristine artwork. `FC8.applyTeamKit` rebuilds the same texture keys in place,
+which is why confirming a team needs no reload and no scene restart, and why
+the running animations pick up the new frames without being told.
+
+When `assets/` cannot be loaded the procedural sprites wear the kit too: the
+player grids are recoloured onto palette letters `1`-`5`, which no grid row
+in `art.js` uses, so the shared letters keep their meaning everywhere else.
+
+## Difficulty
+
+Chosen on the same screen as the team, remembered in `localStorage`. Each
+mode moves four dials that already existed rather than adding new rules:
+
+| | EASY | MEDIUM | HARD |
+| --- | --- | --- | --- |
+| Lives | 5 | 3 | 2 |
+| LEG 1 clock | 400s | 320s | 256s |
+| Mushroom speed | 27 | 32 | 38 |
+| MB4PPE walk / sprint | 39 / 117 | 46 / 138 | 55 / 166 |
+| Mercy after a hit | 2200ms | 1600ms | 1100ms |
+
+The level geometry is identical in all three, so nothing becomes unreachable
+on HARD - the widest pit is 4 tiles against a 6.2 tile walking jump, and that
+does not change here. **The boss is deliberately not scaled**: his charge,
+throw and recovery timings are tuned against each other, and moving one of
+them is a separate job from a difficulty multiplier.
 
 ## The campaign
 

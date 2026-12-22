@@ -26,7 +26,7 @@ FC8.GameScene = class extends Phaser.Scene {
     this.dying = false;
     this.introTime = 1250;
     this.comboCount = 0;
-    this.timeLeft = def.time;
+    this.timeLeft = FC8.difficulty.time(def.time);
     this.timeAcc = 0;
     this.bossDefeated = false;
     this.boss = null;
@@ -280,6 +280,8 @@ FC8.GameScene = class extends Phaser.Scene {
     this.input_ = { left: false, right: false, up: false, down: false, run: false, jump: false, jumpDown: false, jumpPressed: false, firePressed: false };
     this.prevJump = false;
     this.prevFire = false;
+    this.prevStart = false;
+    this.prevSelect = false;
 
     this.input.keyboard.on('keydown-P', this.togglePause, this);
     this.input.keyboard.on('keydown-ESC', this.togglePause, this);
@@ -294,6 +296,16 @@ FC8.GameScene = class extends Phaser.Scene {
       scene restart cannot leave a stale listener behind, and the poll runs
       before readInput's frozen check so PAUSE can also un-pause. */
   pollDeck() {
+    // START/SELECT are read here rather than in readInput, which returns
+    // early while paused - pause has to be able to un-pause itself.
+    var g = FC8.pad.state(this);
+    if (g.start && !this.prevStart) this.togglePause();
+    this.prevStart = g.start;
+    if (g.select && !this.prevSelect) {
+      this.muteTag.setAlpha(FC8.audio.toggleMute() ? 1 : 0);
+    }
+    this.prevSelect = g.select;
+
     var t = FC8.touch.taps;
     if (t.pause !== this.seenTaps.pause) {
       this.seenTaps.pause = t.pause;
@@ -306,7 +318,7 @@ FC8.GameScene = class extends Phaser.Scene {
   }
 
   readInput() {
-    var k = this.keys, t = this.touch;
+    var k = this.keys, t = this.touch, g = FC8.pad.state(this);
     var i = this.input_;
     var frozen = this.paused || this.completed || this.introTime > 0;
     if (frozen) {
@@ -314,16 +326,17 @@ FC8.GameScene = class extends Phaser.Scene {
       i.jumpDown = i.jumpPressed = i.firePressed = false;
       return;
     }
-    i.left = k.left.isDown || k.a.isDown || t.left;
-    i.right = k.right.isDown || k.d.isDown || t.right;
-    i.up = k.up.isDown || k.w.isDown;
-    i.down = k.down.isDown || k.s.isDown;
-    i.run = k.shift.isDown || t.run;
-    var jd = k.space.isDown || k.up.isDown || k.w.isDown || t.jump;
+    i.left = k.left.isDown || k.a.isDown || t.left || g.left;
+    i.right = k.right.isDown || k.d.isDown || t.right || g.right;
+    i.up = k.up.isDown || k.w.isDown || g.up;
+    i.down = k.down.isDown || k.s.isDown || g.down;
+    i.run = k.shift.isDown || t.run || g.run;
+    // the pad's up jumps as well, so a stick-held player can still hop
+    var jd = k.space.isDown || k.up.isDown || k.w.isDown || t.jump || g.jump || g.up;
     i.jumpDown = jd;
     i.jumpPressed = jd && !this.prevJump;
     this.prevJump = jd;
-    var fd = k.x.isDown || k.j.isDown || t.fire;
+    var fd = k.x.isDown || k.j.isDown || t.fire || g.fire;
     i.firePressed = fd && !this.prevFire;
     this.prevFire = fd;
   }
@@ -353,7 +366,7 @@ FC8.GameScene = class extends Phaser.Scene {
 
     // portrait, name and score
     this.add.image(6, 5, 'y4-face').setOrigin(0, 0).setScrollFactor(0).setDepth(100);
-    this.hudName = FC8.label(this, 24, 3, 'Y4M4L10', { color: 0xedbb00 });
+    this.hudName = FC8.label(this, 24, 3, FC8.teams.current().hero, { color: 0xedbb00 });
     this.hudScore = FC8.label(this, 24, 14, '000000', { color: 0xffffff });
     hud.add([this.hudName, this.hudScore]);
 

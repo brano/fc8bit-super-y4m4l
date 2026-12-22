@@ -31,6 +31,54 @@ FC8.COACH_POSES = {
   'flick-a': 4, 'flick-b': 5
 };
 
+/** Copy one 32x32 cell out of a loaded sheet into its own canvas texture,
+    optionally swapping the kit colours on the way. The loaded sheets are
+    never modified, so every call starts from the pristine artwork - which is
+    what lets the kit be changed again later without reloading anything. */
+FC8.cropCell = function (scene, key, img, index, kit) {
+  var cols = Math.floor(img.width / 32);
+  var sx = (index % cols) * 32, sy = Math.floor(index / cols) * 32;
+  if (scene.textures.exists(key)) scene.textures.remove(key);
+  var tex = scene.textures.createCanvas(key, 32, 32);
+  var ctx = tex.getContext();
+  ctx.drawImage(img, sx, sy, 32, 32, 0, 0, 32, 32);
+  if (kit) FC8.teams.paint(ctx, kit, 32, 32);
+  tex.refresh();
+};
+
+/** Re-dress the player in a team's kit, in place. Both paths rebuild the
+    same texture keys, so the animations and anything already on screen pick
+    the new frames up without being told. */
+FC8.applyTeamKit = function (scene, team) {
+  var art = FC8.art;
+  if (FC8.usingSheet) {
+    var kit = FC8.teams.kitMap(team);
+    FC8.SHEETS.forEach(function (sh) {
+      if (!scene.textures.exists(sh.key)) return;
+      var img = scene.textures.get(sh.key).getSourceImage();
+      if (!img || !img.width) return;
+      Object.keys(FC8.SHEET_POSES).forEach(function (name) {
+        FC8.cropCell(scene, sh.prefix + '-' + name, img, FC8.SHEET_POSES[name], kit);
+      });
+      FC8.SHEET_RUN.forEach(function (idx, n) {
+        FC8.cropCell(scene, sh.prefix + '-run' + n, img, idx, kit);
+      });
+    });
+    return true;
+  }
+  if (!FC8.playerGrids) return false;
+  var map = FC8.teams.procMap(team);
+  var g = FC8.playerGrids;
+  Object.keys(g.small).forEach(function (key) {
+    var sm = map ? art.recolor(g.small[key], map) : g.small[key];
+    var bg = map ? art.recolor(g.big[key], map) : g.big[key];
+    art.bake(scene, 'y4s-' + key, sm);
+    art.bake(scene, 'y4g-' + key, bg);
+    art.bake(scene, 'y4b-' + key, art.recolor(bg, { 'k': 'g', 'K': 'y' }));
+  });
+  return true;
+};
+
 FC8.BootScene = class extends Phaser.Scene {
   constructor() { super('boot'); }
 
@@ -85,15 +133,24 @@ FC8.BootScene = class extends Phaser.Scene {
       return g;
     }
 
+    // The procedural sprites wear the chosen kit as well, so a run with
+    // assets/ missing still shows the team the player picked.
+    var procKit = FC8.teams.procMap(FC8.teams.current());
+    function kitted(g) { return procKit ? art.recolor(g, procKit) : g; }
+
+    FC8.playerGrids = { small: small, big: {} };
     var key;
     for (key in small) {
-      art.bake(this, 'y4s-' + key, small[key]);
-      art.bake(this, 'y4g-' + key, big(small[key]));
-      art.bake(this, 'y4b-' + key, art.recolor(big(small[key]), { 'k': 'g', 'K': 'y' }));
+      FC8.playerGrids.big[key] = big(small[key]);
+      art.bake(this, 'y4s-' + key, kitted(small[key]));
+      art.bake(this, 'y4g-' + key, kitted(FC8.playerGrids.big[key]));
+      art.bake(this, 'y4b-' + key,
+               art.recolor(kitted(FC8.playerGrids.big[key]), { 'k': 'g', 'K': 'y' }));
     }
 
     // Swap in the hand-drawn Y4M4L10 over the procedural frames when available.
     var runFrames = this.installPlayerSheets();
+    FC8.teamPreviews = this.installTeamPreviews();
 
     ['y4s', 'y4g', 'y4b'].forEach(function (p) {
       var frames = runFrames
@@ -227,7 +284,7 @@ FC8.BootScene = class extends Phaser.Scene {
 
     /* -------------------------------------------------------- go on */
     this.registry.set('score', 0);
-    this.registry.set('lives', 3);
+    this.registry.set('lives', FC8.difficulty.lives());
     this.registry.set('balls', 0);
     this.registry.set('level', 0);
     this.scene.start('title');
@@ -242,16 +299,17 @@ FC8.BootScene = class extends Phaser.Scene {
   installPlayerSheets() {
     if (!this.sheetsOk) return null;
     var poses = FC8.SHEET_POSES;
+    var kit = FC8.teams.kitMap(FC8.teams.current());
     try {
       FC8.SHEETS.forEach(function (s) {
         if (!this.textures.exists(s.key)) throw new Error('missing ' + s.key);
         var img = this.textures.get(s.key).getSourceImage();
         if (!img || !img.width) throw new Error('empty ' + s.key);
         Object.keys(poses).forEach(function (name) {
-          this.cropFrame(s.prefix + '-' + name, img, poses[name]);
+          this.cropFrame(s.prefix + '-' + name, img, poses[name], kit);
         }, this);
         FC8.SHEET_RUN.forEach(function (idx, n) {
-          this.cropFrame(s.prefix + '-run' + n, img, idx);
+          this.cropFrame(s.prefix + '-run' + n, img, idx, kit);
         }, this);
       }, this);
     } catch (e) {
@@ -280,13 +338,18 @@ FC8.BootScene = class extends Phaser.Scene {
   }
 
   /** Copy one 32x32 cell out of a loaded sheet into its own canvas texture. */
-  cropFrame(key, img, index) {
-    var cols = Math.floor(img.width / 32);
-    var sx = (index % cols) * 32, sy = Math.floor(index / cols) * 32;
-    if (this.textures.exists(key)) this.textures.remove(key);
-    var tex = this.textures.createCanvas(key, 32, 32);
-    tex.getContext().drawImage(img, sx, sy, 32, 32, 0, 0, 32, 32);
-    tex.refresh();
+  cropFrame(key, img, index, kit) { FC8.cropCell(this, key, img, index, kit); }
+
+  /** One idle frame per team, for the select screen. Returns false when the
+      sheets are unavailable, and the screen falls back to colour swatches. */
+  installTeamPreviews() {
+    if (!FC8.usingSheet || !this.textures.exists('sheet-y4s')) return false;
+    var img = this.textures.get('sheet-y4s').getSourceImage();
+    if (!img || !img.width) return false;
+    FC8.teams.list().forEach(function (t) {
+      this.cropFrame('team-' + t.id, img, FC8.SHEET_POSES.idle, FC8.teams.kitMap(t));
+    }, this);
+    return true;
   }
 
   makeDot(key, size, color) {

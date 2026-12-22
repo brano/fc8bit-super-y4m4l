@@ -30,7 +30,7 @@ window.FC8 = window.FC8 || {};
       // 667x375). CSS alone gets it right and restays right on resize.
       autoCenter: Phaser.Scale.NO_CENTER
     },
-    input: { activePointers: 4, keyboard: true, gamepad: false },
+    input: { activePointers: 4, keyboard: true, gamepad: true },
     physics: {
       default: 'arcade',
       arcade: {
@@ -39,7 +39,7 @@ window.FC8 = window.FC8 || {};
         debug: debug
       }
     },
-    scene: [FC8.BootScene, FC8.TitleScene, FC8.GameScene, FC8.VictoryScene, FC8.GameOverScene]
+    scene: [FC8.BootScene, FC8.TitleScene, FC8.SelectScene, FC8.GameScene, FC8.VictoryScene, FC8.GameOverScene]
   };
 
   FC8.game = new Phaser.Game(config);
